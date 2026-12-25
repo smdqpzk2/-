@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070709" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AuraWave Mono" />
+  <meta name="description" content="極簡單色玻璃擬態手機音樂播放器，支援完整 RIFF/WAVE 解析、5 段 EQ 母帶鏈、.lrc 同步歌詞與全螢幕播放。" />
+  <title>達米安是給· 音樂播放器</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --sal: env(safe-area-inset-left, 0px);
+      --sar: env(safe-area-inset-right, 0px);
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #070709;
+      color: #f4f4f5;
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .glass-panel {
+      background: rgba(16, 16, 20, 0.72);
+      backdrop-filter: blur(28px) saturate(120%);
+      -webkit-backdrop-filter: blur(28px) saturate(120%);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+    }
+
+    .glass-pill {
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+    }
+
+    input[type="range"].mono-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    input[type="range"].mono-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.55);
+      cursor: pointer;
+      transition: transform 0.14s ease;
+    }
+
+    input[type="range"].mono-slider:active::-webkit-slider-thumb {
+      transform: scale(1.22);
+    }
+
+    input[type="range"].eq-slider {
+      writing-mode: vertical-lr;
+      direction: rtl;
+      -webkit-appearance: none;
+      appearance: none;
+      width: 6px;
+      height: 112px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      touch-action: none;
+    }
+
+    input[type="range"].eq-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
+      cursor: pointer;
+    }
+
+    @keyframes slowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .artwork-spin {
+      animation: slowSpin 32s linear infinite;
+    }
+
+    .artwork-paused {
+      animation-play-state: paused;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    :root{--accent:#ffffff}
+    html,body{background:#0b0d18}
+    .glass-panel{background:linear-gradient(170deg,rgba(32,36,58,.82),rgba(12,13,24,.9))}
+    #glow{background:var(--accent);opacity:.2;transition:background .8s,opacity .8s;animation:breathe 7s ease-in-out infinite}
+    .playing #glow{opacity:.38}
+    @keyframes breathe{50%{scale:1.18}}
+    #artwork-disc{border-radius:50%;animation-duration:6s;background:radial-gradient(circle,#0b0d18 0 3px,var(--accent) 4px 19%,#050507 20% 22%,transparent 23%),conic-gradient(transparent,rgba(255,255,255,.2) 40deg,transparent 80deg 180deg,rgba(255,255,255,.14) 220deg,transparent 260deg),repeating-radial-gradient(circle,#17171c 0 2px,#08080a 3px 4px)}
+    #artwork-disc>*{display:none}
+    #artwork-disc::after{content:"";position:absolute;left:49%;top:35%;width:2%;height:8%;border-radius:4px;background:#0b0d18}
+    .deck{border-radius:50%!important}
+    #tonearm{position:absolute;right:-6px;top:-4px;width:5px;height:52%;border-radius:4px;background:linear-gradient(#fff,#9aa0b5);transform-origin:50% 6px;transform:rotate(-12deg);transition:transform .7s cubic-bezier(.3,1.3,.5,1);z-index:5}
+    #tonearm::before{content:"";position:absolute;top:-5px;left:-7px;width:19px;height:19px;border-radius:50%;background:#c9cddd}
+    #tonearm::after{content:"";position:absolute;bottom:-8px;left:-3px;width:11px;height:18px;border-radius:3px;background:var(--accent)}
+    .playing #tonearm{transform:rotate(24deg)}
+    #play-pause-btn{border-radius:50%;background:var(--accent);box-shadow:0 8px 32px color-mix(in srgb,var(--accent) 45%,transparent)}
+    .swap{animation:swap .45s ease-out}
+    @keyframes swap{from{opacity:0;translate:0 10px}}
+    .lyric-line{transition:color .3s,scale .3s}
+    button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    @media (max-height:700px){.deck{width:11rem!important;height:11rem!important}#app-shell{overflow-y:auto}}
+    @media (prefers-reduced-motion:reduce){#glow,.artwork-spin,.swap{animation:none}}
+
+    /* 黑白極簡 */
+    html,body,#app-shell{background:#000}
+    .glass-panel{background:#000;border-color:#262626;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none!important}
+    .glass-pill{background:transparent;border-color:#2e2e2e;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none!important}
+    #glow{display:none}
+    #artwork-disc{background:radial-gradient(circle,#000 0 3px,#fff 4px 19%,#000 20% 22%,transparent 23%),conic-gradient(transparent,rgba(255,255,255,.14) 40deg,transparent 80deg 180deg,rgba(255,255,255,.1) 220deg,transparent 260deg),repeating-radial-gradient(circle,#141414 0 2px,#000 3px 4px)}
+    #artwork-disc::after{background:#000}
+    #tonearm{background:#fff}
+    #tonearm::before,#tonearm::after{background:#fff}
+    #play-pause-btn{box-shadow:none}
+    #prev-btn,#next-btn{border-color:transparent}
+    #wav-spec-readout{background:none;border:0}
+  </style>
+</head>
+
+<body class="min-h-dvh w-full overflow-x-hidden relative flex flex-col items-center justify-center">
+  <!-- Minimalist Monochrome Ambient Glow -->
+  <div aria-hidden="true" class="pointer-events-none fixed inset-0 overflow-hidden z-0">
+    <div id="glow" class="absolute -top-32 left-1/2 -translate-x-1/2 w-[34rem] h-[22rem] rounded-full blur-3xl"></div>
+    <div class="absolute bottom-0 inset-x-0 h-64 bg-gradient-to-t from-black/80 to-transparent"></div>
+  </div>
+
+  <!-- Drag & Drop Overlay -->
+  <div id="drop-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-6">
+    <div class="glass-panel rounded-3xl border border-dashed border-white/40 p-8 max-w-sm w-full text-center">
+      <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-white/10 flex items-center justify-center text-white">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 17v1a2 2 0 002 2h12a2 2 0 002-2v-1" />
+        </svg>
+      </div>
+      <p class="text-base font-semibold text-white">放開以匯入音檔與 .lrc 歌詞</p>
+      <p class="text-xs text-zinc-400 mt-1">完整支援 WAV、MP3、OGG、M4A、FLAC 與同名 LRC</p>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" role="status" aria-live="polite" class="fixed left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 transition-all duration-300 glass-panel rounded-2xl px-4 py-2 text-xs font-medium text-white max-w-[90vw] text-center" style="top: calc(var(--sat) + 14px);">
+    訊息提示
+  </div>
+
+  <!-- Main Shell -->
+  <main id="app-shell" class="relative z-10 w-full max-w-md min-h-dvh sm:min-h-[820px] sm:h-[94dvh] sm:rounded-[2.25rem] glass-panel sm:shadow-[0_28px_90px_rgba(0,0,0,0.85)] flex flex-col justify-between overflow-hidden" style="padding-top: calc(var(--sat) + 12px); padding-bottom: calc(var(--sab) + 14px); padding-left: calc(var(--sal) + 16px); padding-right: calc(var(--sar) + 16px);">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-white text-black flex items-center justify-center shrink-0 shadow">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm font-bold tracking-tight text-white truncate">達米安播放器</h1>
+            <span id="fs-badge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-white text-black font-semibold">全螢幕</span>
+          </div>
+          <p id="audio-engine-badge" class="text-[11px] text-zinc-400 truncate">Mastering 鏈就緒 · 限幅保護</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="fullscreen-btn" type="button" class="glass-pill rounded-xl w-10 h-10 flex items-center justify-center text-zinc-200 hover:bg-white/15 active:scale-95 transition" aria-label="切換全螢幕" title="全螢幕模式">
+          <svg id="fs-enter-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
+          </svg>
+          <svg id="fs-exit-icon" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+          </svg>
+        </button>
+
+        <label for="file-input" class="glass-pill rounded-xl px-3 h-10 text-xs font-medium text-white hover:bg-white/15 active:scale-95 transition flex items-center gap-1 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>匯入</span>
+        </label>
+        <input id="file-input" type="file" accept=".wav,.mp3,.ogg,.m4a,.flac,.lrc,audio/*" multiple class="hidden" />
+
+        <button id="open-queue-btn" type="button" class="glass-pill rounded-xl px-3 h-10 text-xs font-medium text-white hover:bg-white/15 active:scale-95 transition flex items-center gap-1.5" aria-label="播放清單">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+          </svg>
+          <span id="queue-count-badge">4</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Center Stage: Artwork / Lyrics Swipe Zone -->
+    <section id="swipe-zone" class="flex-1 flex flex-col items-center justify-center py-2 min-h-0 touch-pan-y">
+      <!-- Mode Tabs -->
+      <div class="flex items-center gap-1 glass-pill rounded-full p-1 mb-3">
+        <button id="tab-art-btn" type="button" class="px-3.5 py-1 rounded-full text-xs font-medium bg-white text-black transition">封面</button>
+        <button id="tab-lyrics-btn" type="button" class="px-3.5 py-1 rounded-full text-xs font-medium text-zinc-300 hover:text-white transition flex items-center gap-1.5">
+          <span>歌詞</span>
+          <span id="lyric-indicator-dot" class="w-1.5 h-1.5 rounded-full bg-zinc-600"></span>
+        </button>
+      </div>
+
+      <!-- Artwork View -->
+      <div id="view-artwork" class="w-full flex flex-col items-center">
+        <div class="deck relative w-52 h-52 sm:w-60 sm:h-60 rounded-[2rem] p-2 glass-pill shadow-[0_20px_60px_rgba(0,0,0,0.75)] flex items-center justify-center">
+          <div id="tonearm" aria-hidden="true"></div>
+          <div id="artwork-disc" class="w-full h-full rounded-[1.55rem] relative overflow-hidden flex items-center justify-center artwork-spin artwork-paused bg-gradient-to-br from-zinc-700 via-zinc-900 to-black border border-white/15">
+            <div class="absolute inset-4 rounded-full border border-white/10"></div>
+            <div class="absolute inset-10 rounded-full border border-white/10"></div>
+            <div class="relative z-10 w-14 h-14 rounded-2xl bg-black/60 backdrop-blur-md border border-white/20 flex items-center justify-center text-white">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z" />
+              </svg>
+            </div>
+          </div>
+          <span id="track-source-pill" class="absolute -bottom-2.5 px-3 py-0.5 rounded-full text-[11px] font-medium glass-panel text-zinc-200 border border-white/15">
+            內建合成器
+          </span>
+        </div>
+
+        <div class="mt-5 text-center w-full px-2">
+          <h2 id="track-title" class="text-xl font-bold text-white tracking-tight truncate">Lo-Fi Night</h2>
+          <p id="track-artist" class="text-xs text-zinc-400 mt-1 truncate">達米安播放系統 · 保證是零</p>
+          <p id="wav-spec-readout" class="text-[11px] font-mono text-zinc-300/90 mt-1.5 px-2.5 py-0.5 rounded-full bg-white/[0.06] inline-block border border-white/10">
+            SYNTH · 48kHz / Float32
+          </p>
+        </div>
+      </div>
+
+      <!-- Lyrics View -->
+      <div id="view-lyrics" class="hidden w-full h-64 sm:h-72 glass-pill rounded-3xl p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-[11px] text-zinc-400 pb-2 border-b border-white/10">
+          <span id="lyric-status-label">無歌詞</span>
+          <button id="open-lyric-editor-btn" type="button" class="text-white hover:underline font-medium">編輯 / 匯入 LRC</button>
+        </div>
+        <div id="lyrics-scroll" class="flex-1 overflow-y-auto no-scrollbar py-3 space-y-2.5 text-center">
+          <p class="text-sm text-zinc-500 py-10">尚無歌詞。可匯入同名 .lrc 檔或點選右上角編輯。</p>
+        </div>
+      </div>
+
+      <!-- Canvas Visualizer -->
+      <div class="w-full mt-3.5 rounded-2xl glass-pill p-2">
+        <div class="flex items-center justify-between px-2 pb-1 text-[10px] text-zinc-400">
+          <span id="viz-mode-label">即時頻譜</span>
+          <div class="flex items-center gap-3">
+            <button id="open-eq-btn" type="button" class="text-zinc-200 hover:text-white font-medium">5 段 EQ</button>
+            <button id="toggle-viz-mode-btn" type="button" class="text-zinc-200 hover:text-white font-medium">切換波形</button>
+          </div>
+        </div>
+        <canvas id="visualizer-canvas" class="w-full h-14 sm:h-16 block rounded-xl"></canvas>
+      </div>
+    </section>
+
+    <!-- Transport & Auxiliary Controls -->
+    <section class="shrink-0 space-y-2.5">
+      <!-- Progress -->
+      <div class="space-y-1">
+        <input id="progress-slider" type="range" min="0" max="100" value="0" step="0.1" class="mono-slider" aria-label="播放進度" style="background: linear-gradient(to right, #ffffff 0%, rgba(255,255,255,0.16) 0%);" />
+        <div class="flex items-center justify-between text-[11px] font-mono tabular-nums text-zinc-400 px-0.5">
+          <span id="current-time">0:00</span>
+          <span id="total-time">2:00</span>
+        </div>
+      </div>
+
+      <!-- Main Buttons -->
+      <div class="flex items-center justify-between gap-2">
+        <button id="shuffle-btn" type="button" class="w-11 h-11 rounded-2xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/10 active:scale-95 transition" aria-label="隨機播放">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+          </svg>
+        </button>
+
+        <button id="prev-btn" type="button" class="w-14 h-14 rounded-2xl glass-pill flex items-center justify-center text-white hover:bg-white/15 active:scale-95 transition" aria-label="上一首">
+          <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
+          </svg>
+        </button>
+
+        <button id="play-pause-btn" type="button" class="w-16 h-16 rounded-3xl bg-white text-black flex items-center justify-center shadow-[0_10px_32px_rgba(255,255,255,0.22)] hover:bg-zinc-200 active:scale-95 transition" aria-label="播放或暫停">
+          <svg id="play-icon" class="w-8 h-8 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+          <svg id="pause-icon" class="w-8 h-8 hidden" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+          </svg>
+        </button>
+
+        <button id="next-btn" type="button" class="w-14 h-14 rounded-2xl glass-pill flex items-center justify-center text-white hover:bg-white/15 active:scale-95 transition" aria-label="下一首">
+          <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+          </svg>
+        </button>
+
+        <button id="repeat-btn" type="button" class="relative w-11 h-11 rounded-2xl flex items-center justify-center text-white bg-white/15 hover:bg-white/20 active:scale-95 transition" aria-label="重複模式">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 1l4 4-4 4M3 11V9a4 4 0 014-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 01-4 4H3" />
+          </svg>
+          <span id="repeat-one-badge" class="hidden absolute top-1 right-1 text-[9px] font-bold bg-white text-black rounded-full px-1 leading-tight">1</span>
+        </button>
+      </div>
+
+      <!-- Rate, Sleep Timer & Volume -->
+      <div class="flex items-center justify-between gap-2 px-0.5">
+        <button id="rate-btn" type="button" class="glass-pill rounded-xl px-2.5 h-8 text-[11px] font-mono text-zinc-200 hover:bg-white/15 transition">1.0x</button>
+        <button id="sleep-btn" type="button" class="glass-pill rounded-xl px-2.5 h-8 text-[11px] text-zinc-300 hover:bg-white/15 transition">定時：關</button>
+        <div class="flex items-center gap-1.5 flex-1 max-w-[11rem]">
+          <button id="mute-btn" type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-300 hover:text-white shrink-0" aria-label="靜音">
+            <svg id="vol-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07" />
+            </svg>
+            <svg id="mute-icon" class="w-4 h-4 hidden text-zinc-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
+            </svg>
+          </button>
+          <input id="volume-slider" type="range" min="0" max="100" value="75" step="1" class="mono-slider" aria-label="音量" style="background: linear-gradient(to right, #ffffff 75%, rgba(255,255,255,0.16) 75%);" />
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Backdrop -->
+  <div id="drawer-backdrop" class="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm hidden opacity-0 transition-opacity duration-300"></div>
+
+  <!-- Queue Drawer -->
+  <aside id="queue-drawer" class="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-md glass-panel rounded-t-[2rem] border-t border-white/15 transform translate-y-full transition-transform duration-300 flex flex-col max-h-[78dvh]" style="padding-bottom: calc(var(--sab) + 16px);">
+    <div class="pt-3 pb-2 flex justify-center shrink-0">
+      <div class="w-10 h-1.5 rounded-full bg-white/25"></div>
+    </div>
+    <div class="px-5 pb-3 flex items-center justify-between shrink-0">
+      <div>
+        <h3 class="text-base font-bold text-white">播放清單</h3>
+        <p id="queue-subtitle" class="text-xs text-zinc-400">共 4 首曲目</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <label for="file-input-drawer" class="glass-pill rounded-xl px-3 py-2 text-xs font-medium text-white hover:bg-white/15 cursor-pointer">+ 匯入</label>
+        <input id="file-input-drawer" type="file" accept=".wav,.mp3,.ogg,.m4a,.flac,.lrc,audio/*" multiple class="hidden" />
+        <button id="close-queue-btn" type="button" class="w-9 h-9 rounded-xl glass-pill flex items-center justify-center text-zinc-300" aria-label="關閉">✕</button>
+      </div>
+    </div>
+    <div class="px-5 pb-3 shrink-0">
+      <input id="queue-search" type="search" placeholder="搜尋達米安、也可是零..." class="w-full rounded-2xl bg-white/[0.07] border border-white/10 px-4 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/35" />
+    </div>
+    <ul id="queue-list" class="flex-1 overflow-y-auto no-scrollbar px-4 space-y-2 pb-2"></ul>
+  </aside>
+
+  <!-- 5-Band EQ Drawer -->
+  <aside id="eq-drawer" class="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-md glass-panel rounded-t-[2rem] border-t border-white/15 transform translate-y-full transition-transform duration-300 p-5 space-y-4" style="padding-bottom: calc(var(--sab) + 20px);">
+    <div class="flex items-center justify-between">
+      <div>
+        <h3 class="text-base font-bold text-white">5 段等化器</h3>
+        <p class="text-xs text-zinc-400">BiquadFilter + 軟限幅母帶保護</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="eq-reset-btn" type="button" class="glass-pill rounded-xl px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/15">重設</button>
+        <button id="close-eq-btn" type="button" class="w-9 h-9 rounded-xl glass-pill flex items-center justify-center text-zinc-300">✕</button>
+      </div>
+    </div>
+
+    <button id="eq-ios-btn" type="button" class="hidden w-full glass-pill rounded-xl px-3 py-2 text-xs text-white"></button>
+    <div id="eq-presets" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+    <div id="eq-bands" class="grid grid-cols-5 gap-2 pt-2"></div>
+  </aside>
+
+  <!-- Lyric Editor Drawer -->
+  <aside id="lyric-drawer" class="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-md glass-panel rounded-t-[2rem] border-t border-white/15 transform translate-y-full transition-transform duration-300 p-5 space-y-3" style="padding-bottom: calc(var(--sab) + 20px);">
+    <div class="flex items-center justify-between">
+      <div>
+        <h3 class="text-base font-bold text-white">歌詞編輯 / 匯入</h3>
+        <p class="text-xs text-zinc-400">支援 [mm:ss.xx] LRC 時間軸或純文字</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <label for="lrc-single-input" class="glass-pill rounded-xl px-3 py-1.5 text-xs text-white cursor-pointer">載入 .lrc</label>
+        <input id="lrc-single-input" type="file" accept=".lrc,.txt" class="hidden" />
+        <button id="close-lyric-btn" type="button" class="w-9 h-9 rounded-xl glass-pill flex items-center justify-center text-zinc-300">✕</button>
+      </div>
+    </div>
+    <textarea id="lyric-textarea" rows="8" placeholder="[00:12.00] 在深夜的單色光影裡&#10;[00:18.50] 聽見低頻慢慢呼吸..." class="w-full rounded-2xl bg-black/50 border border-white/15 p-3 text-xs font-mono text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-white/40"></textarea>
+    <button id="save-lyric-btn" type="button" class="w-full py-3 rounded-2xl bg-white text-black text-sm font-semibold hover:bg-zinc-200 transition">儲存歌詞</button>
+  </aside>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const EQ_FREQS = [60, 230, 910, 3600, 14000];
+      const EQ_LABELS = ['60Hz', '230Hz', '910Hz', '3.6k', '14k'];
+      const EQ_PRESETS = {
+        Flat: [0, 0, 0, 0, 0],
+        'Bass Boost': [6.5, 4, 0, -1, 0],
+        Vocal: [-2, 1.5, 4.5, 3.5, 1],
+        Treble: [-1.5, -1, 0, 3.5, 6.5],
+        Electronic: [5.5, 2.5, -1, 3, 5],
+      };
+
+      const RATES = [0.75, 1.0, 1.25, 1.5];
+      const SLEEP_MINUTES = [0, 15, 30, 60];
+
+      const BUILTIN_TRACKS = [
+        {
+          id: 'synth-lofi',
+          title: 'Lo-Fi Night',
+          artist: '達米安播放器 · 保證是零',
+          genre: 'Lo-Fi',
+          duration: 120,
+          type: 'synth',
+          preset: 'lofi',
+          spec: 'SYNTH · 48kHz / Float32',
+          lyricsText: '',
+        },
+        {
+          id: 'synth-sunset',
+          title: 'Mono Sunset',
+          artist: '達米安播放器 · 黑白日落',
+          genre: 'Synthwave',
+          duration: 120,
+          type: 'synth',
+          preset: 'sunset',
+          spec: 'SYNTH · 48kHz / Float32',
+          lyricsText: '',
+        },
+        {
+          id: 'synth-rain',
+          title: 'Quiet Rain',
+          artist: '達米安播放器 · 雨夜白噪音',
+          genre: 'Ambient',
+          duration: 150,
+          type: 'synth',
+          preset: 'rain',
+          spec: 'SYNTH · 48kHz / Float32',
+          lyricsText: '',
+        },
+        {
+          id: 'synth-pulse',
+          title: 'Obsidian Pulse',
+          artist: '達米安播放器 · 黑曜脈動',
+          genre: 'Electronic',
+          duration: 120,
+          type: 'synth',
+          preset: 'pulse',
+          spec: 'SYNTH · 48kHz / Float32',
+          lyricsText: '',
+        },
+      ];
+
+      let playlist = [...BUILTIN_TRACKS];
+      let currentIndex = 0;
+      let isPlaying = false;
+      let shuffleEnabled = false;
+      let repeatMode = 'all';
+      let volume = 0.75;
+      let isMuted = false;
+      let playbackRate = 1.0;
+      let rateIdx = 1;
+      let sleepIdx = 0;
+      let sleepRemainingSec = 0;
+      let sleepInterval = null;
+      let vizMode = 'bars';
+      let isScrubbing = false;
+      let searchQuery = '';
+      let activeDrawer = null;
+
+      // Synth timing
+      let synthElapsed = 0;
+      let synthLastTick = 0;
+      let synthTimerId = null;
+      let synthStep = 0;
+
+      // Web Audio Mastering Chain
+      let audioCtx = null;
+      let eqFilters = [];
+      let compressor = null;
+      let masterGain = null;
+      let analyser = null;
+      let localAudioEl = new Audio();
+      localAudioEl.preload = 'metadata';
+      let localSourceConnected = false;
+      const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      let useEq = !isIOS; // iOS 鎖屏會暫停 Web Audio，預設直接播放
+      const eqGains = [0, 0, 0, 0, 0];
+      const ACCENTS = ['#ffffff'];
+      let sleepEndAt = 0;
+      let lyricKey = '';
+      const played = new Set(); // 隨機播放時記錄這一輪播過的歌
+      const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+      const els = {
+        dropOverlay: document.getElementById('drop-overlay'),
+        toast: document.getElementById('toast'),
+        fsBadge: document.getElementById('fs-badge'),
+        fsBtn: document.getElementById('fullscreen-btn'),
+        fsEnterIcon: document.getElementById('fs-enter-icon'),
+        fsExitIcon: document.getElementById('fs-exit-icon'),
+        engineBadge: document.getElementById('audio-engine-badge'),
+        fileInput: document.getElementById('file-input'),
+        fileInputDrawer: document.getElementById('file-input-drawer'),
+        queueCountBadge: document.getElementById('queue-count-badge'),
+        queueSubtitle: document.getElementById('queue-subtitle'),
+        swipeZone: document.getElementById('swipe-zone'),
+        tabArtBtn: document.getElementById('tab-art-btn'),
+        tabLyricsBtn: document.getElementById('tab-lyrics-btn'),
+        lyricDot: document.getElementById('lyric-indicator-dot'),
+        viewArtwork: document.getElementById('view-artwork'),
+        viewLyrics: document.getElementById('view-lyrics'),
+        lyricStatusLabel: document.getElementById('lyric-status-label'),
+        lyricsScroll: document.getElementById('lyrics-scroll'),
+        artworkDisc: document.getElementById('artwork-disc'),
+        trackSourcePill: document.getElementById('track-source-pill'),
+        trackTitle: document.getElementById('track-title'),
+        trackArtist: document.getElementById('track-artist'),
+        wavSpecReadout: document.getElementById('wav-spec-readout'),
+        vizCanvas: document.getElementById('visualizer-canvas'),
+        vizModeLabel: document.getElementById('viz-mode-label'),
+        toggleVizBtn: document.getElementById('toggle-viz-mode-btn'),
+        openEqBtn: document.getElementById('open-eq-btn'),
+        progressSlider: document.getElementById('progress-slider'),
+        currentTime: document.getElementById('current-time'),
+        totalTime: document.getElementById('total-time'),
+        shuffleBtn: document.getElementById('shuffle-btn'),
+        prevBtn: document.getElementById('prev-btn'),
+        playPauseBtn: document.getElementById('play-pause-btn'),
+        playIcon: document.getElementById('play-icon'),
+        pauseIcon: document.getElementById('pause-icon'),
+        nextBtn: document.getElementById('next-btn'),
+        repeatBtn: document.getElementById('repeat-btn'),
+        repeatOneBadge: document.getElementById('repeat-one-badge'),
+        rateBtn: document.getElementById('rate-btn'),
+        sleepBtn: document.getElementById('sleep-btn'),
+        muteBtn: document.getElementById('mute-btn'),
+        volIcon: document.getElementById('vol-icon'),
+        muteIcon: document.getElementById('mute-icon'),
+        volumeSlider: document.getElementById('volume-slider'),
+        drawerBackdrop: document.getElementById('drawer-backdrop'),
+        queueDrawer: document.getElementById('queue-drawer'),
+        closeQueueBtn: document.getElementById('close-queue-btn'),
+        queueSearch: document.getElementById('queue-search'),
+        queueList: document.getElementById('queue-list'),
+        eqDrawer: document.getElementById('eq-drawer'),
+        closeEqBtn: document.getElementById('close-eq-btn'),
+        eqResetBtn: document.getElementById('eq-reset-btn'),
+        eqPresets: document.getElementById('eq-presets'),
+        eqBands: document.getElementById('eq-bands'),
+        openLyricEditorBtn: document.getElementById('open-lyric-editor-btn'),
+        lyricDrawer: document.getElementById('lyric-drawer'),
+        closeLyricBtn: document.getElementById('close-lyric-btn'),
+        lrcSingleInput: document.getElementById('lrc-single-input'),
+        lyricTextarea: document.getElementById('lyric-textarea'),
+        saveLyricBtn: document.getElementById('save-lyric-btn'),
+      };
+
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.remove('opacity-0');
+        els.toast.classList.add('opacity-100');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => {
+          els.toast.classList.remove('opacity-100');
+          els.toast.classList.add('opacity-0');
+        }, 2300);
+      }
+
+      function formatTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return '0:00';
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${m}:${s.toString().padStart(2, '0')}`;
+      }
+
+      function normalizeKey(filename) {
+        return filename.replace(/\.[^/.]+$/, '').toLowerCase().replace(/[\s_-]+/g, ' ').trim();
+      }
+
+      function currentTrack() {
+        return playlist[currentIndex] || playlist[0] || { id: 'empty', title: '清單是空的', artist: '請按「匯入」加入音檔', type: 'none', duration: 0 };
+      }
+
+      function updateSliderFill(slider, pct) {
+        const c = Math.max(0, Math.min(100, pct));
+        slider.style.background = `linear-gradient(to right, var(--accent) ${c}%, rgba(255,255,255,0.16) ${c}%)`;
+      }
+
+      // -----------------------------
+      // Custom RIFF / WAVE Parser
+      // -----------------------------
+      async function parseWavMetadata(file) {
+        try {
+          const view = new DataView(await file.slice(0, 12).arrayBuffer());
+          const readTag = (off) => String.fromCharCode(
+            view.getUint8(off), view.getUint8(off + 1), view.getUint8(off + 2), view.getUint8(off + 3)
+          );
+          if (readTag(0) !== 'RIFF' || readTag(8) !== 'WAVE') return null;
+
+          let offset = 12, fmt = null, dataSize = 0;
+          while (offset + 8 <= file.size) {
+            const h = new DataView(await file.slice(offset, offset + 24).arrayBuffer());
+            const id = String.fromCharCode(h.getUint8(0), h.getUint8(1), h.getUint8(2), h.getUint8(3));
+            const size = h.getUint32(4, true);
+            if (id === 'fmt ' && h.byteLength >= 24) {
+              const code = h.getUint16(8, true);
+              fmt = {
+                formatName: { 1: 'PCM', 3: 'IEEE Float', 6: 'A-law', 7: 'μ-law', 65534: 'Extensible' }[code] || `Format ${code}`,
+                channels: h.getUint16(10, true), sampleRate: h.getUint32(12, true),
+                byteRate: h.getUint32(16, true), bitsPerSample: h.getUint16(22, true),
+              };
+            } else if (id === 'data') { dataSize = Math.min(size, file.size - offset - 8); break; }
+            offset += 8 + size + (size % 2);
+          }
+
+          if (!fmt) return null;
+          const duration = fmt.byteRate > 0 && dataSize > 0 ? dataSize / fmt.byteRate : 0;
+          const khz = (fmt.sampleRate / 1000).toFixed(fmt.sampleRate % 1000 === 0 ? 0 : 1);
+          return {
+            ...fmt,
+            duration,
+            spec: `WAV ${fmt.formatName} · ${khz}kHz / ${fmt.bitsPerSample}-bit / ${fmt.channels}ch`,
+          };
+        } catch (_) {
+          return null;
+        }
+      }
+
+      // -----------------------------
+      // LRC Parser & Renderer
+      // -----------------------------
+      function parseLyrics(text) {
+        if (!text || !text.trim()) return { mode: 'none', cues: [] };
+        const lines = text.split(/\r?\n/);
+        const cues = [];
+        const timeRe = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+        for (const line of lines) {
+          let match;
+          const stamps = [];
+          timeRe.lastIndex = 0;
+          while ((match = timeRe.exec(line)) !== null) {
+            const min = Number(match[1]);
+            const sec = Number(match[2]);
+            const ms = match[3] ? Number(match[3].padEnd(3, '0')) : 0;
+            stamps.push(min * 60 + sec + ms / 1000);
+          }
+          const cleanText = line.replace(timeRe, '').trim();
+          if (stamps.length && cleanText) {
+            stamps.forEach((t) => cues.push({ time: t, text: cleanText }));
+          }
+        }
+        if (cues.length) {
+          cues.sort((a, b) => a.time - b.time);
+          return { mode: 'lrc', cues };
+        }
+        return { mode: 'txt', cues: lines.filter((l) => l.trim()).map((t) => ({ time: null, text: t.trim() })) };
+      }
+
+      function renderLyricsView(pos) {
+        const track = currentTrack();
+        const parsed = parseLyrics(track.lyricsText || '');
+        const hasLyrics = parsed.mode !== 'none';
+        els.lyricDot.className = `w-1.5 h-1.5 rounded-full ${hasLyrics ? 'bg-white' : 'bg-zinc-600'}`;
+        els.lyricStatusLabel.textContent = parsed.mode === 'lrc' ? 'LRC 同步歌詞' : parsed.mode === 'txt' ? 'TXT 純文字歌詞' : '無歌詞';
+
+        let now = -1;
+        parsed.cues.forEach((c, i) => { if (c.time !== null && pos >= c.time) now = i; });
+        const key = `${track.id}|${now}|${track.lyricsText}`;
+        if (key === lyricKey) return;
+        lyricKey = key;
+
+        if (!hasLyrics) {
+          els.lyricsScroll.innerHTML = '<p class="text-sm text-zinc-500 py-10">尚無歌詞。可匯入同名 .lrc 檔或點選編輯。</p>';
+          return;
+        }
+
+        let activeIdx = -1;
+        if (parsed.mode === 'lrc') {
+          for (let i = 0; i < parsed.cues.length; i++) {
+            if (pos >= parsed.cues[i].time) activeIdx = i;
+            else break;
+          }
+        }
+
+        els.lyricsScroll.innerHTML = parsed.cues.map((c, i) => {
+          const isActive = i === activeIdx;
+          return `<p data-time="${c.time ?? ''}" class="lyric-line text-sm transition-all cursor-pointer py-1 ${
+            isActive ? 'text-white font-semibold scale-105' : 'text-zinc-500 hover:text-zinc-300'
+          }">${esc(c.text)}</p>`;
+        }).join('');
+
+        if (activeIdx >= 0) {
+          const activeEl = els.lyricsScroll.querySelectorAll('.lyric-line')[activeIdx];
+          if (activeEl) { const box = els.lyricsScroll; box.scrollBy({ top: activeEl.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2, behavior: 'smooth' }); }
+        }
+      }
+
+      // -----------------------------
+      // Web Audio Mastering Chain
+      // -----------------------------
+      function ensureAudioContext() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new Ctx();
+
+            eqFilters = EQ_FREQS.map((freq, i) => {
+              const f = audioCtx.createBiquadFilter();
+              f.type = i === 0 ? 'lowshelf' : i === EQ_FREQS.length - 1 ? 'highshelf' : 'peaking';
+              f.frequency.value = freq;
+              f.Q.value = 1.1;
+              f.gain.value = eqGains[i];
+              return f;
+            });
+
+            compressor = audioCtx.createDynamicsCompressor();
+            compressor.threshold.value = -10;
+            compressor.knee.value = 18;
+            compressor.ratio.value = 4;
+            compressor.attack.value = 0.005;
+            compressor.release.value = 0.14;
+
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.0001;
+
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 256;
+            analyser.smoothingTimeConstant = 0.82;
+
+            // Chain: EQ[0] -> ... -> EQ[4] -> Compressor -> MasterGain -> Analyser -> Destination
+            for (let i = 0; i < eqFilters.length - 1; i++) {
+              eqFilters[i].connect(eqFilters[i + 1]);
+            }
+            eqFilters[eqFilters.length - 1].connect(compressor);
+            compressor.connect(masterGain);
+            masterGain.connect(analyser);
+            analyser.connect(audioCtx.destination);
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+        } catch (err) {
+          console.warn('Web Audio 初始化失敗', err);
+        }
+      }
+
+      function connectLocalAudioGraph() {
+        if (!useEq || !audioCtx || !eqFilters.length || localSourceConnected) return;
+        try {
+          audioCtx.createMediaElementSource(localAudioEl).connect(eqFilters[0]);
+          localSourceConnected = true;
+        } catch (_) {}
+      }
+
+      function applyFade(target, sec = 0.08) {
+        if (!masterGain || !audioCtx) return;
+        masterGain.gain.setTargetAtTime(target, audioCtx.currentTime, sec / 3);
+      }
+
+      function setMasterVolume() {
+        const eff = isMuted ? 0 : volume;
+        // 音量只套用一次：有接 EQ 時交給 GainNode
+        localAudioEl.volume = localSourceConnected ? 1 : eff;
+        localAudioEl.muted = isMuted;
+        applyFade(eff, 0.04);
+        updateSliderFill(els.volumeSlider, eff * 100);
+        els.volIcon.classList.toggle('hidden', isMuted || volume === 0);
+        els.muteIcon.classList.toggle('hidden', !isMuted && volume > 0);
+      }
+
+      // 把內建曲目算成 WAV，交給 <audio> 播放，背景才不會被計時器節流
+      function renderSynth(track) {
+        const sr = 22050, len = track.duration * sr, mix = new Float32Array(len);
+        const tone = (at, f, type, dur, gain, cut) => {
+          const start = Math.floor(at * sr), n = Math.floor(dur * sr), k = 1 - Math.exp(-2 * Math.PI * cut / sr);
+          let y = 0;
+          for (let i = 0; i < n && start + i < len; i++) {
+            const p = (f * i / sr) % 1;
+            const w = type === 'sine' ? Math.sin(2 * Math.PI * p) : type === 'saw' ? 2 * p - 1 : 1 - 4 * Math.abs(p - 0.5);
+            y += k * (w - y);
+            mix[start + i] += y * gain * Math.min(1, i / (0.02 * sr)) * Math.pow(0.002, i / n);
+          }
+        };
+        const step = track.preset === 'rain' ? 0.32 : 0.26;
+        const chords = [[261.63, 311.13, 392, 466.16], [207.65, 261.63, 311.13, 392], [174.61, 207.65, 261.63, 349.23], [196, 246.94, 293.66, 392]];
+        const arp = [220, 277.18, 329.63, 440, 554.37, 440, 329.63, 277.18];
+        const bass = [130.81, 130.81, 155.56, 174.61, 196, 174.61, 155.56, 146.83];
+        for (let s = 0; s * step < track.duration; s++) {
+          const t = s * step, chord = chords[Math.floor(s / 8) % 4];
+          if (track.preset === 'lofi') {
+            if (s % 8 === 0) chord.forEach((f) => tone(t, f, 'tri', 2.2, 0.09, 1100));
+            if (s % 4 === 0) tone(t, chord[0] / 2, 'sine', 0.7, 0.25, 600);
+          } else if (track.preset === 'sunset') tone(t, arp[s % 8], 'saw', 0.3, 0.14, 2000);
+          else if (track.preset === 'rain') {
+            if (s % 10 === 0) tone(t, 528, 'sine', 2.6, 0.12, 900);
+            if (s % 10 === 5) tone(t, 659.25, 'sine', 2.4, 0.09, 900);
+          } else tone(t, bass[s % 8], 'saw', 0.22, 0.2, 1400);
+        }
+        const v = new DataView(new ArrayBuffer(44 + len * 2));
+        const str = (o, x) => [...x].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+        str(0, 'RIFF'); v.setUint32(4, 36 + len * 2, true); str(8, 'WAVEfmt ');
+        v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+        str(36, 'data'); v.setUint32(40, len * 2, true);
+        for (let i = 0; i < len; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, mix[i])) * 32767, true);
+        return URL.createObjectURL(new Blob([v], { type: 'audio/wav' }));
+      }
+
+      // -----------------------------
+      // Media Session & Playback
+      // -----------------------------
+      function updateMediaSession() {
+        if (!('mediaSession' in navigator)) return;
+        const track = currentTrack();
+        try {
+          navigator.mediaSession.metadata = new MediaMetadata({ title: track.title, artist: track.artist, album: track.genre || 'AuraWave Mono' });
+          navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+          navigator.mediaSession.setActionHandler('play', () => playTrack());
+          navigator.mediaSession.setActionHandler('pause', () => pauseTrack());
+          navigator.mediaSession.setActionHandler('previoustrack', () => prevTrack());
+          navigator.mediaSession.setActionHandler('nexttrack', () => nextTrack());
+          ['seekbackward', 'seekforward'].forEach((a) => navigator.mediaSession.setActionHandler(a, null));
+          navigator.mediaSession.setActionHandler('seekto', (d) => { if (typeof d.seekTime === 'number') seekTo(d.seekTime); });
+        } catch (_) {}
+      }
+
+      function loadTrack(index, autoPlay = false) {
+        if (!playlist.length) {
+          currentIndex = 0;
+          localAudioEl.pause();
+          localAudioEl.removeAttribute('src');
+          localAudioEl.load();
+          els.trackTitle.textContent = currentTrack().title;
+          els.trackArtist.textContent = currentTrack().artist;
+          els.trackSourcePill.textContent = '無曲目';
+          els.wavSpecReadout.textContent = '—';
+          syncPlayPauseUI(false);
+          renderLyricsView(0);
+          renderQueue();
+          return;
+        }
+        currentIndex = ((index % playlist.length) + playlist.length) % playlist.length;
+        const track = currentTrack();
+        if (!track.url) track.url = renderSynth(track);
+
+        localAudioEl.src = track.url;
+        localAudioEl.defaultPlaybackRate = localAudioEl.playbackRate = playbackRate;
+
+        els.trackTitle.textContent = track.title;
+        els.trackArtist.textContent = track.artist;
+        els.trackSourcePill.textContent = track.type === 'local' ? '本機音檔' : '內建合成器';
+        els.wavSpecReadout.textContent = track.spec || 'AUDIO';
+        document.documentElement.style.setProperty('--accent', ACCENTS[currentIndex % ACCENTS.length]);
+        [els.viewArtwork, els.trackTitle].forEach((el) => { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); });
+
+        renderLyricsView(0);
+        renderQueue();
+        updateMediaSession();
+        if (autoPlay) playTrack();
+        else syncPlayPauseUI(false);
+      }
+
+      function syncPlayPauseUI(playing) {
+        isPlaying = playing;
+        els.playIcon.classList.toggle('hidden', playing);
+        els.pauseIcon.classList.toggle('hidden', !playing);
+        els.artworkDisc.classList.toggle('artwork-paused', !playing);
+        document.body.classList.toggle('playing', playing);
+        els.engineBadge.textContent = !playing ? '已暫停' : localSourceConnected ? '播放中 · 5 段 EQ + 限幅' : '播放中 · 背景播放模式';
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
+      }
+
+      async function playTrack() {
+        if (!playlist.length) { showToast('清單是空的，請先匯入音檔'); return; }
+        played.add(currentTrack().id);
+        if (navigator.audioSession) navigator.audioSession.type = 'playback';
+        if (useEq) { ensureAudioContext(); connectLocalAudioGraph(); }
+        setMasterVolume();
+        syncPlayPauseUI(true);
+        try {
+          await localAudioEl.play();
+        } catch (err) {
+          if (err.name === 'AbortError') return;
+          syncPlayPauseUI(false);
+          showToast(err.name === 'NotAllowedError' ? '請點一下播放鍵' : '無法播放此音檔');
+        }
+      }
+
+      function pauseTrack() {
+        localAudioEl.pause();
+        syncPlayPauseUI(false);
+      }
+
+      function togglePlayPause() {
+        if (isPlaying) pauseTrack();
+        else playTrack();
+      }
+
+      function nextTrack(autoPlay = isPlaying) {
+        let n = currentIndex + 1;
+        if (shuffleEnabled && playlist.length > 1) n = currentIndex + 1 + Math.floor(Math.random() * (playlist.length - 1));
+        loadTrack(n, autoPlay);
+      }
+
+      function prevTrack() {
+        if (getCurrentPosition() > 3) { seekTo(0); return; }
+        loadTrack(currentIndex - 1, isPlaying);
+      }
+
+      function handleTrackEnded() {
+        if (repeatMode === 'one') { seekTo(0); playTrack(); }
+        else if (shuffleEnabled) {
+          let rest = playlist.map((t, i) => i).filter((i) => !played.has(playlist[i].id));
+          if (!rest.length && repeatMode === 'all') {
+            played.clear();
+            rest = playlist.map((t, i) => i).filter((i) => i !== currentIndex || playlist.length === 1);
+          }
+          if (rest.length) loadTrack(rest[Math.floor(Math.random() * rest.length)], true);
+          else { played.clear(); pauseTrack(); seekTo(0); }
+        }
+        else if (repeatMode === 'all' || currentIndex < playlist.length - 1) nextTrack(true);
+        else { pauseTrack(); seekTo(0); }
+      }
+
+      function getCurrentPosition() {
+        return localAudioEl.currentTime || 0;
+      }
+
+      function getTotalDuration() {
+        const d = localAudioEl.duration;
+        return Number.isFinite(d) && d > 0 ? d : (currentTrack().duration || 1);
+      }
+
+      function seekTo(sec) {
+        localAudioEl.currentTime = Math.max(0, Math.min(sec, getTotalDuration()));
+      }
+
+      function checkSleep() {
+        if (!sleepEndAt) return;
+        const left = (sleepEndAt - Date.now()) / 1000;
+        els.sleepBtn.textContent = `${Math.ceil(Math.max(0, left) / 60)}m`;
+        if (left > 0) return;
+        sleepEndAt = 0; sleepIdx = 0;
+        clearInterval(sleepInterval);
+        els.sleepBtn.textContent = '定時：關';
+        pauseTrack();
+        showToast('睡眠定時已到，已暫停');
+      }
+
+      function bindAudio() {
+        const a = localAudioEl;
+        a.preload = 'auto';
+        a.setAttribute('playsinline', '');
+        const sync = () => { if (a === localAudioEl && !a.ended) syncPlayPauseUI(!a.paused); };
+        a.addEventListener('play', sync);
+        a.addEventListener('pause', sync);
+        a.addEventListener('ended', handleTrackEnded);
+        a.addEventListener('timeupdate', () => {
+          checkSleep();
+          try { navigator.mediaSession.setPositionState({ duration: getTotalDuration(), position: Math.min(a.currentTime, getTotalDuration()), playbackRate }); } catch (_) {}
+        });
+      }
+
+      // -----------------------------
+      // Multi-File Import + WAV + LRC Pairing
+      // -----------------------------
+      async function importFiles(fileList) {
+        const all = Array.from(fileList || []);
+        const lrcFiles = all.filter((f) => /\.lrc$/i.test(f.name));
+        const audioFiles = all.filter((f) => /\.(wav|mp3|ogg|m4a|flac|aac|webm)$/i.test(f.name) || f.type.startsWith('audio/'));
+
+        const lrcMap = new Map();
+        for (const lf of lrcFiles) {
+          const text = await lf.text();
+          lrcMap.set(normalizeKey(lf.name), text);
+        }
+
+        // Attach orphan LRC to existing tracks if matched
+        let matchedExisting = 0;
+        for (const [key, text] of lrcMap.entries()) {
+          const target = playlist.find((t) => normalizeKey(t.rawName || t.title) === key);
+          if (target) {
+            target.lyricsText = text;
+            matchedExisting += 1;
+          }
+        }
+
+        if (!audioFiles.length) {
+          if (matchedExisting > 0) {
+            renderLyricsView(getCurrentPosition());
+            renderQueue();
+            showToast(`已綁定 ${matchedExisting} 份 LRC 歌詞`);
+          } else if (lrcFiles.length > 0) {
+            const text = await lrcFiles[0].text();
+            currentTrack().lyricsText = text;
+            renderLyricsView(getCurrentPosition());
+            renderQueue();
+            showToast('已將 LRC 套用至目前曲目');
+          }
+          return;
+        }
+
+        const firstNewIdx = playlist.length;
+        for (let i = 0; i < audioFiles.length; i++) {
+          const file = audioFiles[i];
+          const url = URL.createObjectURL(file);
+          const isWav = /\.wav$/i.test(file.name) || file.type === 'audio/wav';
+          const wavMeta = isWav ? await parseWavMetadata(file) : null;
+          const key = normalizeKey(file.name);
+
+          const track = {
+            id: `local-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+            rawName: file.name,
+            title: file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || '未命名音檔',
+            artist: `本機音檔 · ${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+            genre: isWav ? 'WAV' : 'Local',
+            duration: wavMeta?.duration || 0,
+            type: 'local',
+            url,
+            spec: wavMeta ? wavMeta.spec : (file.name.split('.').pop() || 'AUDIO').toUpperCase(),
+            lyricsText: lrcMap.get(key) || '',
+          };
+
+          const probe = new Audio();
+          probe.preload = 'metadata';
+          probe.src = url;
+          probe.addEventListener('loadedmetadata', () => {
+            if (Number.isFinite(probe.duration) && probe.duration > 0 && !track.duration) {
+              track.duration = probe.duration;
+              if (currentTrack().id === track.id) {
+                els.totalTime.textContent = formatTime(track.duration);
+                els.progressSlider.max = track.duration;
+              }
+              renderQueue();
+            }
+          });
+          playlist.push(track);
+        }
+
+        renderQueue();
+        showToast(`已匯入 ${audioFiles.length} 首音檔`);
+        loadTrack(firstNewIdx, true);
+      }
+
+      // -----------------------------
+      // 5-Band EQ UI
+      // -----------------------------
+      function buildEqUI() {
+        els.eqPresets.innerHTML = '';
+        Object.keys(EQ_PRESETS).forEach((name) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'glass-pill rounded-xl px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/20 shrink-0';
+          btn.textContent = name;
+          btn.addEventListener('click', () => {
+            applyEqGains(EQ_PRESETS[name]);
+            showToast(`EQ：${name}`);
+          });
+          els.eqPresets.appendChild(btn);
+        });
+
+        els.eqBands.innerHTML = '';
+        EQ_LABELS.forEach((label, idx) => {
+          const col = document.createElement('div');
+          col.className = 'flex flex-col items-center gap-2';
+          col.innerHTML = `
+            <span id="eq-val-${idx}" class="text-[10px] font-mono text-zinc-300">0dB</span>
+            <input id="eq-slider-${idx}" type="range" min="-12" max="12" step="0.5" value="0" class="eq-slider" aria-label="${label}" />
+            <span class="text-[10px] font-mono text-zinc-400">${label}</span>
+          `;
+          const slider = col.querySelector('input');
+          slider.addEventListener('input', (e) => {
+            const val = Number(e.target.value);
+            eqGains[idx] = val;
+            if (eqFilters[idx] && audioCtx) eqFilters[idx].gain.setTargetAtTime(val, audioCtx.currentTime, 0.03);
+            document.getElementById(`eq-val-${idx}`).textContent = `${val > 0 ? '+' : ''}${val}dB`;
+          });
+          els.eqBands.appendChild(col);
+        });
+      }
+
+      function applyEqGains(gains) {
+        gains.forEach((g, i) => {
+          eqGains[i] = g;
+          const slider = document.getElementById(`eq-slider-${i}`);
+          const lbl = document.getElementById(`eq-val-${i}`);
+          if (slider) slider.value = g;
+          if (lbl) lbl.textContent = `${g > 0 ? '+' : ''}${g}dB`;
+          if (eqFilters[i] && audioCtx) eqFilters[i].gain.setTargetAtTime(g, audioCtx.currentTime, 0.04);
+        });
+      }
+
+      // -----------------------------
+      // Drawers & Fullscreen
+      // -----------------------------
+      function openDrawer(drawer) {
+        closeDrawer();
+        activeDrawer = drawer;
+        clearTimeout(closeDrawer.t);
+        els.drawerBackdrop.classList.remove('hidden');
+        requestAnimationFrame(() => {
+          els.drawerBackdrop.classList.remove('opacity-0');
+          drawer.classList.remove('translate-y-full');
+        });
+      }
+
+      function closeDrawer() {
+        if (!activeDrawer) return;
+        const d = activeDrawer;
+        activeDrawer = null;
+        els.drawerBackdrop.classList.add('opacity-0');
+        d.classList.add('translate-y-full');
+        closeDrawer.t = setTimeout(() => els.drawerBackdrop.classList.add('hidden'), 280);
+      }
+
+      async function toggleFullscreen() {
+        const root = document.documentElement;
+        const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        try {
+          if (!isFs) {
+            if (root.requestFullscreen) await root.requestFullscreen();
+            else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+            else showToast('此瀏覽器不支援全螢幕 API，可改用「加入主畫面」');
+          } else {
+            if (document.exitFullscreen) await document.exitFullscreen();
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          }
+        } catch (_) {
+          showToast('無法切換全螢幕');
+        }
+      }
+
+      function syncFullscreenUI() {
+        const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        els.fsBadge.classList.toggle('hidden', !isFs);
+        els.fsEnterIcon.classList.toggle('hidden', isFs);
+        els.fsExitIcon.classList.toggle('hidden', !isFs);
+      }
+
+      // -----------------------------
+      // Queue Rendering
+      // -----------------------------
+      function removeTrack(i) {
+        const wasCurrent = i === currentIndex, was = isPlaying;
+        const [gone] = playlist.splice(i, 1);
+        if (i < currentIndex) currentIndex -= 1;
+        if (wasCurrent) loadTrack(i, was);
+        else renderQueue();
+        if (gone.url) URL.revokeObjectURL(gone.url);
+        showToast(`已刪除：${gone.title}`);
+      }
+
+      function renderQueue() {
+        els.queueCountBadge.textContent = String(playlist.length);
+        els.queueSubtitle.textContent = `共 ${playlist.length} 首曲目`;
+        const q = searchQuery.trim().toLowerCase();
+        const items = playlist
+          .map((t, i) => ({ t, i }))
+          .filter(({ t }) => !q || t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q) || (t.genre || '').toLowerCase().includes(q));
+
+        els.queueList.innerHTML = '';
+        if (!items.length) {
+          els.queueList.innerHTML = '<li class="text-center text-xs text-zinc-500 py-8">找不到符合的曲目</li>';
+          return;
+        }
+
+        items.forEach(({ t, i }) => {
+          const active = i === currentIndex;
+          const parsed = parseLyrics(t.lyricsText || '');
+          const badge = parsed.mode === 'lrc' ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-white text-black font-bold">LRC</span>'
+            : parsed.mode === 'txt' ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-white/20 text-white font-semibold">TXT</span>' : '';
+
+          const li = document.createElement('li');
+          li.className = `flex items-center justify-between gap-2 p-3 rounded-2xl cursor-pointer transition ${active ? 'bg-white/15 border border-white/25' : 'bg-white/[0.04] hover:bg-white/10'}`;
+          li.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <p class="text-sm font-semibold text-white truncate">${esc(t.title)}</p>
+                ${badge}
+              </div>
+              <p class="text-[11px] text-zinc-400 truncate">${esc(t.spec || t.artist)}</p>
+            </div>
+            <span class="text-[11px] font-mono text-zinc-400 shrink-0">${t.duration ? formatTime(t.duration) : '--:--'}</span>
+          `;
+          li.addEventListener('click', () => { loadTrack(i, true); closeDrawer(); });
+          {
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'w-9 h-9 shrink-0 rounded-full text-zinc-400 hover:text-white hover:bg-white/10';
+            del.textContent = '✕';
+            del.setAttribute('aria-label', `刪除 ${t.title}`);
+            del.addEventListener('click', (e) => { e.stopPropagation(); removeTrack(i); });
+            li.appendChild(del);
+          }
+          els.queueList.appendChild(li);
+        });
+      }
+
+      // -----------------------------
+      // Canvas Visualizer
+      // -----------------------------
+      const vizCtx = els.vizCanvas.getContext('2d');
+      const freqData = new Uint8Array(128);
+      const timeData = new Uint8Array(128);
+      let lastLyricRender = 0;
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const r = els.vizCanvas.getBoundingClientRect();
+        els.vizCanvas.width = Math.max(1, Math.floor(r.width * dpr));
+        els.vizCanvas.height = Math.max(1, Math.floor(r.height * dpr));
+        vizCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function drawVisualizer(now) {
+        const r = els.vizCanvas.getBoundingClientRect();
+        const w = r.width;
+        const h = r.height;
+        vizCtx.clearRect(0, 0, w, h);
+
+        const track = currentTrack();
+        const real = analyser && isPlaying && localSourceConnected;
+        els.vizModeLabel.textContent = (localSourceConnected ? '即時' : '動態') + (vizMode === 'bars' ? '頻譜' : '波形');
+        if (real) {
+          analyser.getByteFrequencyData(freqData);
+          analyser.getByteTimeDomainData(timeData);
+        } else {
+          const t = now * 0.002;
+          for (let i = 0; i < freqData.length; i++) {
+            const amp = isPlaying ? 0.45 : 0.12;
+            freqData[i] = Math.floor((0.25 + 0.75 * Math.abs(Math.sin(t + i * 0.15))) * 150 * amp);
+            timeData[i] = Math.floor(128 + Math.sin(t * 2 + i * 0.18) * 28 * amp);
+          }
+        }
+
+        if (vizMode === 'bars') {
+          const bars = 42;
+          const gap = 3;
+          const bw = Math.max(2, (w - gap * (bars - 1)) / bars);
+          for (let i = 0; i < bars; i++) {
+            const v = freqData[i % freqData.length] / 255;
+            const bh = Math.max(3, v * (h - 6));
+            vizCtx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent');
+            vizCtx.beginPath();
+            vizCtx[vizCtx.roundRect ? "roundRect" : "rect"](i * (bw + gap), h - bh, bw, bh, 3);
+            vizCtx.fill();
+          }
+        } else {
+          vizCtx.lineWidth = 2;
+          vizCtx.strokeStyle = 'rgba(255,255,255,0.9)';
+          vizCtx.beginPath();
+          const slice = w / timeData.length;
+          for (let i = 0; i < timeData.length; i++) {
+            const y = ((timeData[i] / 128) * h) / 2;
+            if (i === 0) vizCtx.moveTo(0, y);
+            else vizCtx.lineTo(i * slice, y);
+          }
+          vizCtx.stroke();
+        }
+
+        const pos = getCurrentPosition();
+        const dur = getTotalDuration();
+        if (!isScrubbing) {
+          els.progressSlider.max = dur;
+          els.progressSlider.value = pos;
+          els.currentTime.textContent = formatTime(pos);
+          els.totalTime.textContent = formatTime(dur);
+          updateSliderFill(els.progressSlider, dur > 0 ? (pos / dur) * 100 : 0);
+        }
+
+        if (!els.viewLyrics.classList.contains('hidden') && now - lastLyricRender > 280) {
+          lastLyricRender = now;
+          renderLyricsView(pos);
+        }
+
+        requestAnimationFrame(drawVisualizer);
+      }
+
+      // -----------------------------
+      // Events
+      // -----------------------------
+      els.fsBtn.addEventListener('click', toggleFullscreen);
+      document.addEventListener('fullscreenchange', syncFullscreenUI);
+      document.addEventListener('webkitfullscreenchange', syncFullscreenUI);
+
+      els.tabArtBtn.addEventListener('click', () => {
+        els.viewArtwork.classList.remove('hidden');
+        els.viewLyrics.classList.add('hidden');
+        els.tabArtBtn.className = 'px-3.5 py-1 rounded-full text-xs font-medium bg-white text-black transition';
+        els.tabLyricsBtn.className = 'px-3.5 py-1 rounded-full text-xs font-medium text-zinc-300 hover:text-white transition flex items-center gap-1.5';
+      });
+
+      els.tabLyricsBtn.addEventListener('click', () => {
+        els.viewLyrics.classList.remove('hidden');
+        els.viewArtwork.classList.add('hidden');
+        els.tabLyricsBtn.className = 'px-3.5 py-1 rounded-full text-xs font-medium bg-white text-black transition flex items-center gap-1.5';
+        els.tabArtBtn.className = 'px-3.5 py-1 rounded-full text-xs font-medium text-zinc-300 hover:text-white transition';
+        renderLyricsView(getCurrentPosition());
+      });
+
+      els.lyricsScroll.addEventListener('click', (e) => {
+        const line = e.target.closest('.lyric-line');
+        if (!line || line.dataset.time === '') return;
+        const t = Number(line.dataset.time);
+        if (Number.isFinite(t)) { seekTo(t); showToast(`跳轉至 ${formatTime(t)}`); }
+      });
+
+      els.openLyricEditorBtn.addEventListener('click', () => {
+        els.lyricTextarea.value = currentTrack().lyricsText || '';
+        openDrawer(els.lyricDrawer);
+      });
+      els.saveLyricBtn.addEventListener('click', () => {
+        currentTrack().lyricsText = els.lyricTextarea.value;
+        renderLyricsView(getCurrentPosition());
+        renderQueue();
+        closeDrawer();
+        showToast('已儲存歌詞');
+      });
+      els.lrcSingleInput.addEventListener('change', async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        els.lyricTextarea.value = await f.text();
+        e.target.value = '';
+      });
+
+      els.playPauseBtn.addEventListener('click', togglePlayPause);
+      els.nextBtn.addEventListener('click', () => nextTrack());
+      els.prevBtn.addEventListener('click', prevTrack);
+
+      els.shuffleBtn.addEventListener('click', () => {
+        shuffleEnabled = !shuffleEnabled;
+        played.clear();
+        if (isPlaying) played.add(currentTrack().id);
+        els.shuffleBtn.classList.toggle('bg-white/15', shuffleEnabled);
+        els.shuffleBtn.classList.toggle('text-white', shuffleEnabled);
+        els.shuffleBtn.classList.toggle('text-zinc-400', !shuffleEnabled);
+        showToast(shuffleEnabled ? '隨機播放：開' : '隨機播放：關');
+      });
+
+      els.repeatBtn.addEventListener('click', () => {
+        const order = ['off', 'all', 'one'];
+        repeatMode = order[(order.indexOf(repeatMode) + 1) % 3];
+        els.repeatBtn.classList.toggle('bg-white/15', repeatMode !== 'off');
+        els.repeatOneBadge.classList.toggle('hidden', repeatMode !== 'one');
+        showToast({ off: '重複：關', all: '循環全部', one: '單曲循環' }[repeatMode]);
+      });
+
+      els.rateBtn.addEventListener('click', () => {
+        rateIdx = (rateIdx + 1) % RATES.length;
+        playbackRate = RATES[rateIdx];
+        els.rateBtn.textContent = `${playbackRate}x`;
+        localAudioEl.defaultPlaybackRate = localAudioEl.playbackRate = playbackRate;
+        showToast(`播放速度 ${playbackRate}x`);
+      });
+
+      els.sleepBtn.addEventListener('click', () => {
+        sleepIdx = (sleepIdx + 1) % SLEEP_MINUTES.length;
+        const mins = SLEEP_MINUTES[sleepIdx];
+        clearInterval(sleepInterval);
+        sleepEndAt = mins ? Date.now() + mins * 60000 : 0;
+        els.sleepBtn.textContent = mins ? `${mins}m` : '定時：關';
+        if (mins) sleepInterval = setInterval(checkSleep, 1000);
+        showToast(mins ? `睡眠定時：${mins} 分鐘` : '已取消睡眠定時');
+      });
+
+      els.volumeSlider.addEventListener('input', (e) => {
+        volume = Number(e.target.value) / 100;
+        if (volume > 0) isMuted = false;
+        setMasterVolume(0.02);
+      });
+
+      els.muteBtn.addEventListener('click', () => {
+        isMuted = !isMuted;
+        setMasterVolume(0.05);
+      });
+
+      els.progressSlider.addEventListener('pointerdown', () => { isScrubbing = true; });
+      els.progressSlider.addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        els.currentTime.textContent = formatTime(v);
+        updateSliderFill(els.progressSlider, (v / getTotalDuration()) * 100);
+      });
+      els.progressSlider.addEventListener('change', (e) => { seekTo(Number(e.target.value)); isScrubbing = false; });
+      window.addEventListener('pointerup', () => setTimeout(() => { isScrubbing = false; }, 0));
+
+      els.toggleVizBtn.addEventListener('click', () => {
+        vizMode = vizMode === 'bars' ? 'wave' : 'bars';
+        els.vizModeLabel.textContent = vizMode === 'bars' ? '即時頻譜' : '即時波形';
+      });
+
+      els.openEqBtn.addEventListener('click', () => openDrawer(els.eqDrawer));
+      els.closeEqBtn.addEventListener('click', closeDrawer);
+      els.eqResetBtn.addEventListener('click', () => { applyEqGains(EQ_PRESETS.Flat); showToast('已重設 EQ'); });
+
+      document.getElementById('open-queue-btn').addEventListener('click', () => openDrawer(els.queueDrawer));
+      els.closeQueueBtn.addEventListener('click', closeDrawer);
+      els.drawerBackdrop.addEventListener('click', closeDrawer);
+      els.queueSearch.addEventListener('input', (e) => { searchQuery = e.target.value; renderQueue(); });
+
+      els.fileInput.addEventListener('change', (e) => { importFiles(e.target.files); e.target.value = ''; });
+      els.fileInputDrawer.addEventListener('change', (e) => { importFiles(e.target.files); e.target.value = ''; });
+
+      let dragDepth = 0;
+      window.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth += 1; els.dropOverlay.classList.remove('hidden'); els.dropOverlay.classList.add('flex'); });
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) { els.dropOverlay.classList.add('hidden'); els.dropOverlay.classList.remove('flex'); } });
+      window.addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; els.dropOverlay.classList.add('hidden'); els.dropOverlay.classList.remove('flex'); if (e.dataTransfer?.files) importFiles(e.dataTransfer.files); });
+
+      let sx = 0, sy = 0;
+      els.swipeZone.addEventListener('touchstart', (e) => { if (e.touches.length) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+      els.swipeZone.addEventListener('touchend', (e) => {
+        if (!e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - sx;
+        const dy = e.changedTouches[0].clientY - sy;
+        if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          if (dx < 0) { nextTrack(); showToast('下一首'); }
+          else { prevTrack(); showToast('上一首'); }
+        }
+      }, { passive: true });
+
+      const eqIosBtn = document.getElementById('eq-ios-btn');
+      const labelIos = () => { eqIosBtn.textContent = useEq ? 'EQ 已啟用（鎖屏可能沒聲音），點此關閉' : '啟用 EQ（鎖屏後可能沒聲音）'; };
+      eqIosBtn.classList.toggle('hidden', !isIOS);
+      labelIos();
+      eqIosBtn.addEventListener('click', () => {
+        const pos = getCurrentPosition(), was = isPlaying;
+        useEq = !useEq;
+        localAudioEl.pause();
+        localAudioEl = new Audio();
+        localSourceConnected = false;
+        bindAudio();
+        loadTrack(currentIndex, was);
+        localAudioEl.addEventListener('loadedmetadata', () => seekTo(pos), { once: true });
+        labelIos();
+      });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && isPlaying && audioCtx) audioCtx.resume(); });
+      bindAudio();
+
+      window.addEventListener('resize', resizeCanvas);
+      buildEqUI();
+      resizeCanvas();
+      loadTrack(0, false);
+      requestAnimationFrame(drawVisualizer);
+    })();
+  </script>
+</body>
+</html>

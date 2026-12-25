@@ -1026,6 +1026,7 @@
           const target = playlist.find((t) => normalizeKey(t.rawName || t.title) === key);
           if (target) {
             target.lyricsText = text;
+            saveTrack(target);
             matchedExisting += 1;
           }
         }
@@ -1038,6 +1039,7 @@
           } else if (lrcFiles.length > 0) {
             const text = await lrcFiles[0].text();
             currentTrack().lyricsText = text;
+            saveTrack(currentTrack());
             renderLyricsView(getCurrentPosition());
             renderQueue();
             showToast('已將 LRC 套用至目前曲目');
@@ -1056,6 +1058,8 @@
           const track = {
             id: `local-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
             rawName: file.name,
+            file,
+            savedAt: Date.now() + i,
             title: file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || '未命名音檔',
             artist: `本機音檔 · ${(file.size / (1024 * 1024)).toFixed(1)} MB`,
             genre: isWav ? 'WAV' : 'Local',
@@ -1077,9 +1081,12 @@
                 els.progressSlider.max = track.duration;
               }
               renderQueue();
+              saveTrack(track);
             }
           });
           playlist.push(track);
+          await saveTrack(track);
+          if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
         }
 
         renderQueue();
@@ -1185,6 +1192,43 @@
       // -----------------------------
       // Queue Rendering
       // -----------------------------
+      // -----------------------------
+      // 本機儲存 (IndexedDB)
+      // -----------------------------
+      let dbPromise = null;
+      function openDb() {
+        dbPromise = dbPromise || new Promise((ok, no) => {
+          const req = indexedDB.open('damian-player', 1);
+          req.onupgradeneeded = () => req.result.createObjectStore('tracks', { keyPath: 'id' });
+          req.onsuccess = () => ok(req.result);
+          req.onerror = () => no(req.error);
+        });
+        return dbPromise;
+      }
+      async function dbRun(mode, action) {
+        const db = await openDb();
+        return new Promise((ok, no) => {
+          const tx = db.transaction('tracks', mode);
+          const req = action(tx.objectStore('tracks'));
+          tx.oncomplete = () => ok(req.result);
+          tx.onerror = tx.onabort = () => no(tx.error);
+        });
+      }
+      async function saveTrack(t) {
+        if (t.type !== 'local' || !playlist.includes(t)) return;
+        const { url, ...data } = t;
+        try { await dbRun('readwrite', (st) => st.put(data)); }
+        catch (_) { showToast(`無法儲存「${t.title}」，重新開啟後會消失`); }
+      }
+      async function restoreTracks() {
+        try {
+          const saved = await dbRun('readonly', (st) => st.getAll());
+          saved.sort((a, b) => a.savedAt - b.savedAt);
+          saved.forEach((d) => playlist.push({ ...d, url: URL.createObjectURL(d.file) }));
+          renderQueue();
+        } catch (_) { showToast('此瀏覽器無法讀取已儲存的音樂'); }
+      }
+
       function removeTrack(i) {
         const wasCurrent = i === currentIndex, was = isPlaying;
         const [gone] = playlist.splice(i, 1);
@@ -1192,6 +1236,7 @@
         if (wasCurrent) loadTrack(i, was);
         else renderQueue();
         if (gone.url) URL.revokeObjectURL(gone.url);
+        if (gone.type === 'local') dbRun('readwrite', (st) => st.delete(gone.id)).catch(() => showToast('儲存的檔案刪除失敗'));
         showToast(`已刪除：${gone.title}`);
       }
 
@@ -1356,6 +1401,7 @@
       });
       els.saveLyricBtn.addEventListener('click', () => {
         currentTrack().lyricsText = els.lyricTextarea.value;
+        saveTrack(currentTrack());
         renderLyricsView(getCurrentPosition());
         renderQueue();
         closeDrawer();
@@ -1485,6 +1531,7 @@
       buildEqUI();
       resizeCanvas();
       loadTrack(0, false);
+      restoreTracks();
       requestAnimationFrame(drawVisualizer);
     })();
   </script>

@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AuraWave Mono" />
   <meta name="description" content="極簡單色玻璃擬態手機音樂播放器，支援完整 RIFF/WAVE 解析、5 段 EQ 母帶鏈、.lrc 同步歌詞與全螢幕播放。" />
-  <title>達米安是給· 音樂播放器</title>
+  <title>達米安是給· 音樂播放器V3.0</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -395,6 +395,7 @@
     <div class="px-5 pb-3 shrink-0">
       <input id="queue-search" type="search" placeholder="搜尋達米安、也可是零..." class="w-full rounded-2xl bg-white/[0.07] border border-white/10 px-4 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/35" />
     </div>
+    <button id="restore-builtin-btn" type="button" class="hidden mx-5 mb-2 shrink-0 text-xs text-zinc-400 hover:text-white underline">還原內建曲目</button>
     <ul id="queue-list" class="flex-1 overflow-y-auto no-scrollbar px-4 space-y-2 pb-2"></ul>
   </aside>
 
@@ -497,7 +498,10 @@
         },
       ];
 
-      let playlist = [...BUILTIN_TRACKS];
+      const REMOVED_KEY = 'damian-removed-builtins';
+      let removedIds = [];
+      try { removedIds = JSON.parse(localStorage.getItem(REMOVED_KEY)) || []; } catch (_) {}
+      let playlist = BUILTIN_TRACKS.filter((t) => !removedIds.includes(t.id));
       let currentIndex = 0;
       let isPlaying = false;
       let shuffleEnabled = false;
@@ -1224,9 +1228,27 @@
         try {
           const saved = await dbRun('readonly', (st) => st.getAll());
           saved.sort((a, b) => a.savedAt - b.savedAt);
+          const wasEmpty = !playlist.length;
           saved.forEach((d) => playlist.push({ ...d, url: URL.createObjectURL(d.file) }));
-          renderQueue();
+          if (wasEmpty && playlist.length) loadTrack(0);
+          else renderQueue();
         } catch (_) { showToast('此瀏覽器無法讀取已儲存的音樂'); }
+      }
+
+      function saveRemoved() {
+        try { localStorage.setItem(REMOVED_KEY, JSON.stringify(removedIds)); }
+        catch (_) { showToast('無法記住刪除，重新開啟後會再出現'); }
+        document.getElementById('restore-builtin-btn').classList.toggle('hidden', !removedIds.length);
+      }
+
+      function restoreBuiltins() {
+        const back = BUILTIN_TRACKS.filter((t) => removedIds.includes(t.id));
+        const wasEmpty = !playlist.length;
+        playlist.push(...back);
+        removedIds = [];
+        saveRemoved();
+        if (wasEmpty) loadTrack(0); else renderQueue();
+        showToast('已還原內建曲目');
       }
 
       function removeTrack(i) {
@@ -1237,6 +1259,7 @@
         else renderQueue();
         if (gone.url) URL.revokeObjectURL(gone.url);
         if (gone.type === 'local') dbRun('readwrite', (st) => st.delete(gone.id)).catch(() => showToast('儲存的檔案刪除失敗'));
+        if (gone.type === 'synth') { removedIds.push(gone.id); saveRemoved(); }
         showToast(`已刪除：${gone.title}`);
       }
 
@@ -1532,6 +1555,9 @@
       resizeCanvas();
       loadTrack(0, false);
       restoreTracks();
+      const restoreBtn = document.getElementById('restore-builtin-btn');
+      restoreBtn.classList.toggle('hidden', !removedIds.length);
+      restoreBtn.addEventListener('click', restoreBuiltins);
       requestAnimationFrame(drawVisualizer);
     })();
   </script>
